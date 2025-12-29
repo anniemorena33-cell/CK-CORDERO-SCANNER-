@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ck Neon Vision Scanner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- MediaPipe -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+
+<style>
+html, body {
+  height: 100%;
+  margin: 0;
+  font-family:'Poppins',sans-serif;
+  background: radial-gradient(circle at top,#0f2027,#000);
+  color:#fff;
+  overflow-y: auto;
+  text-align:center;
+}
+
+h1{
+  margin:20px;
+  font-size:2rem;
+  background:linear-gradient(90deg,#00f0ff,#ff00ff);
+  -webkit-background-clip:text;
+  color:transparent;
+  text-shadow:0 0 20px #00f0ff;
+}
+
+.container{
+  max-width: 900px;
+  margin:auto;
+  padding:20px;
+}
+
+button{
+  padding:16px 34px;
+  margin:10px;
+  border:none;
+  border-radius:18px;
+  background:#111;
+  color:#00f0ff;
+  font-size:18px;
+  cursor:pointer;
+  box-shadow:0 0 20px #00f0ff;
+  transition:0.25s;
+  position:relative;
+  overflow:hidden;
+}
+
+button::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  background:radial-gradient(circle,#fff 10%,transparent 60%);
+  opacity:0;
+  transition:0.3s;
+}
+
+button:active::after{
+  opacity:0.25;
+}
+
+button:hover{
+  box-shadow:0 0 40px #ff00ff;
+  transform:scale(1.08);
+}
+
+video, canvas{
+  width:90%;
+  max-width:420px;
+  border-radius:20px;
+  margin-top:15px;
+  box-shadow:0 0 30px #00f0ff;
+}
+
+.card{
+  background:rgba(255,255,255,0.06);
+  backdrop-filter:blur(10px);
+  padding:18px;
+  margin:18px;
+  border-radius:18px;
+  box-shadow:0 0 30px #ff00ff;
+  font-size:16px;
+}
+
+footer{
+  margin:20px 0;
+  font-size:14px;
+  color:#aaa;
+}
+
+footer a{
+  color:#00f0ff;
+  text-decoration:none;
+  font-weight:600;
+  text-shadow:0 0 10px #00f0ff;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🔮 Neon Vision Scanner</h1>
+
+<div class="container">
+  <button onclick="startHand()">✋ Hand Bone Scan</button>
+  <button onclick="getWeather()">🌦️ Weather</button>
+
+  <video id="video" autoplay playsinline></video>
+  <canvas id="canvas"></canvas>
+
+  <div class="card" id="weather">🌡️ Weather info will appear here</div>
+</div>
+
+<footer>
+Made with 💙 by 
+<a href="https://www.facebook.com/iloveyouuuuo" target="_blank">
+facebook.com/iloveyouuuuo
+</a>
+</footer>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+/* ===== HAND SKELETON ===== */
+function startHand(){
+  const hands = new Hands({locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+  hands.setOptions({maxNumHands:1, modelComplexity:1, minDetectionConfidence:0.7, minTrackingConfidence:0.7});
+
+  hands.onResults(results=>{
+    if(!video.videoWidth) return;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    if(results.multiHandLandmarks){
+      for(const lm of results.multiHandLandmarks){
+        drawConnectors(ctx,lm,HAND_CONNECTIONS,{color:'#00f0ff',lineWidth:4});
+        drawLandmarks(ctx,lm,{color:'#ff00ff',radius:4});
+      }
+    }
+  });
+
+  navigator.mediaDevices.getUserMedia({video:true})
+  .then(stream=>{
+    video.srcObject = stream;
+    video.onloadedmetadata = () => {
+      const cam = new Camera(video,{
+        onFrame: async()=>{ await hands.send({image:video}); },
+        width: video.videoWidth,
+        height: video.videoHeight
+      });
+      cam.start();
+    };
+  }).catch(()=>{alert("Camera access denied");});
+}
+
+/* ===== WEATHER ===== */
+function getWeather(){
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const lat = pos.coords.latitude;
+    const lon = pos.coords.longitude;
+
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`;
+    const data = await fetch(url).then(r=>r.json());
+    const w = data.current_weather;
+
+    document.getElementById("weather").innerHTML =
+      `📍 Your Location<br>
+       🌡️ Temperature: <b>${w.temperature}°C</b><br>
+       🌬️ Wind Speed: ${w.windspeed} km/h`;
+  }, ()=>{alert("Location denied");});
+}
+</script>
+
+</body>
+</html>
